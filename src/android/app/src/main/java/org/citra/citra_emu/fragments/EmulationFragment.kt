@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.graphics.BitmapFactory
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -206,6 +207,7 @@ class EmulationFragment :
             return
         }
         binding.surfaceEmulation.holder.addCallback(this)
+        updateScreenMask()
         binding.doneControlConfig.setOnClickListener {
             binding.doneControlConfig.visibility = View.GONE
             binding.surfaceInputOverlay.setIsInEditMode(false)
@@ -1833,9 +1835,34 @@ class EmulationFragment :
         windowInsets
     }
 
+    /**
+     * Lays a picture over the whole screen, like a console's frame around its screens: the
+     * picture is transparent where the screens are. It is screen_mask/portrait.png or
+     * screen_mask/landscape.png in the app's external files folder
+     * (Android/data/<package>/files), stretched to the screen; without one there is none.
+     */
+    private fun updateScreenMask() {
+        val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        val file = File(
+            requireContext().getExternalFilesDir(null),
+            "screen_mask/" + if (portrait) "portrait.png" else "landscape.png"
+        )
+        val bitmap = if (file.isFile) BitmapFactory.decodeFile(file.path) else null
+        binding.screenMask.setImageBitmap(bitmap)
+        binding.screenMask.visibility = if (bitmap != null) View.VISIBLE else View.GONE
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (_binding != null) {
+            updateScreenMask()
+        }
+    }
+
     private fun setInsets() {
         if (!activeSettings.get(BooleanSetting.EXPAND_TO_CUTOUT_AREA)) {
             ViewCompat.setOnApplyWindowInsetsListener(binding.surfaceEmulation, applyCutoutInsets)
+            ViewCompat.setOnApplyWindowInsetsListener(binding.screenMask, applyCutoutInsets)
         }
         ViewCompat.setOnApplyWindowInsetsListener(binding.surfaceInputOverlay, applyCutoutInsets)
         ViewCompat.setOnApplyWindowInsetsListener(binding.statsOverlay, applyCutoutInsets)

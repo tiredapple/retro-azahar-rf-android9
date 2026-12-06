@@ -23,6 +23,19 @@
             android:focusable="false"
             android:focusableInTouchMode="false" />
 
+        <!-- A picture over the whole screen, see EmulationFragment.updateScreenMask -->
+        <ImageView
+            android:id="@+id/screen_mask"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:clickable="false"
+            android:contentDescription="@null"
+            android:focusable="false"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:visibility="gone" />
+
         <!-- This is the onscreen input overlay -->
         <org.citra.citra_emu.overlay.InputOverlay
             android:id="@+id/surface_input_overlay"
