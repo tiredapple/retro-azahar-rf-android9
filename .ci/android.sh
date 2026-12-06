@@ -15,7 +15,7 @@ if [[ "$TARGET" == "googleplay" ]]; then
     ./gradlew bundleGooglePlayRelease
 else
     ./gradlew assembleVanillaRelease
-    : # bundleVanillaRelease skipped
+    ./gradlew copyBundleVanillaRelease # copies the APK to build/bundle (bundle step skipped)
 fi
 
 ccache -s -v
