@@ -63,10 +63,10 @@ if (ENABLE_VULKAN)
         target_link_libraries(citra-android PRIVATE adrenotools)
 
         # libtc9.so: what Turnip builds need from Android 10+ (see turnip_compat.c)
-        add_library(tc9 SHARED turnip_compat/turnip_compat.c)
+        add_library(tc9 SHARED turnip_compat/turnip_compat.c turnip_compat/tls_emu.c)
         set_target_properties(tc9 PROPERTIES C_VISIBILITY_PRESET hidden)
         # libsync.so must stay in DT_NEEDED: it is the dependency the driver gave up for this one
-        target_link_libraries(tc9 PRIVATE "-Wl,--no-as-needed" sync nativewindow)
+        target_link_libraries(tc9 PRIVATE "-Wl,--no-as-needed" sync nativewindow log)
         add_dependencies(citra-android tc9)
     endif()
 endif()
