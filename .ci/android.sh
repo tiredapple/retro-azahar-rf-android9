@@ -7,6 +7,9 @@ if [ ! -z "${ANDROID_KEYSTORE_B64}" ]; then
     base64 --decode <<< "${ANDROID_KEYSTORE_B64}" > "${ANDROID_KEYSTORE_FILE}"
 fi
 
+# Android 9: libdl_android.so doesn't exist there, take the loader symbols from ld-android.so
+git -C externals/libadrenotools/lib/linkernsbypass apply "${GITHUB_WORKSPACE}/.ci/patches/linkernsbypass-android9.patch"
+
 cd src/android
 chmod +x ./gradlew
 

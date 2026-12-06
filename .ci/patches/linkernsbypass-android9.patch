@@ -1,0 +1,15 @@
+diff --git a/android_linker_ns.cpp b/android_linker_ns.cpp
+index 3bd5899..f263696 100644
+--- a/android_linker_ns.cpp
++++ b/android_linker_ns.cpp
+@@ -176,8 +176,9 @@ __attribute__((constructor)) static void resolve_linker_symbols() {
+         return;
+ 
+     auto libdlAndroidHandle{loader_dlopen("libdl_android.so", RTLD_LAZY, reinterpret_cast<void *>(&dlopen))};
++    // Android 9 has no libdl_android.so (added in 10); there ld-android.so exports these symbols
+     if (!libdlAndroidHandle)
+-        return;
++        libdlAndroidHandle = ldHandle;
+ 
+     loader_android_create_namespace = reinterpret_cast<loader_android_create_namespace_t>(dlsym(libdlAndroidHandle, "__loader_android_create_namespace"));
+     if (!loader_android_create_namespace)
