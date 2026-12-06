@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <chrono>
 #include <codecvt>
+#include <filesystem>
+#include <system_error>
 #include <thread>
 #include <dlfcn.h>
 
@@ -479,6 +481,32 @@ bool InitializeGpuDriver(const std::string& hook_lib_dir, const std::string& cus
     Common::Diagnostics::LogDeviceReport();
 #endif
 
+    // Before Android 10 adrenotools can't rely on memfd for its patched copies of libvulkan and
+    // the driver, so it needs a private, writable directory to put them in. The directories
+    // passed in may be the read-only native library directory, so use the app's cache directory,
+    // found from the process name (the package name for the main process).
+    std::string tmp_lib_dir_storage;
+    const char* tmp_lib_dir{};
+    std::string package;
+    if (std::FILE* f = std::fopen("/proc/self/cmdline", "rb")) {
+        char buf[256]{};
+        std::fread(buf, 1, sizeof(buf) - 1, f);
+        std::fclose(f);
+        package = buf;
+        package = package.substr(0, package.find(':'));
+    }
+    if (android_get_device_api_level() < 29 && !package.empty()) {
+        const std::filesystem::path tmp_dir =
+            std::filesystem::path{"/data/data"} / package / "cache" / "adrenotools_tmp";
+        std::error_code ec;
+        std::filesystem::remove_all(tmp_dir, ec); // copies are opened without O_TRUNC
+        std::filesystem::create_directories(tmp_dir, ec);
+        tmp_lib_dir_storage = tmp_dir.string();
+        tmp_lib_dir = tmp_lib_dir_storage.c_str();
+        LOG_INFO(Frontend, "API {} < 29: adrenotools temp dir {}", android_get_device_api_level(),
+                 tmp_lib_dir_storage);
+    }
+
     // Enable driver file redirection when renderer debugging is enabled.
     if (Settings::values.renderer_debug && file_redirect_dir.size()) {
         featureFlags |= ADRENOTOOLS_DRIVER_FILE_REDIRECT;
@@ -488,8 +516,13 @@ bool InitializeGpuDriver(const std::string& hook_lib_dir, const std::string& cus
     // Try to load a custom driver.
     if (custom_driver_name.size()) {
         handle = adrenotools_open_libvulkan(
-            RTLD_NOW, featureFlags | ADRENOTOOLS_DRIVER_CUSTOM, nullptr, hook_lib_dir.c_str(),
+            RTLD_NOW, featureFlags | ADRENOTOOLS_DRIVER_CUSTOM, tmp_lib_dir, hook_lib_dir.c_str(),
             custom_driver_dir.c_str(), custom_driver_name.c_str(), file_redirect_dir_, nullptr);
+        if (!handle) {
+            const char* err = dlerror();
+            LOG_ERROR(Frontend, "adrenotools could not open custom driver {}: {}",
+                      custom_driver_name, err ? err : "(no dlerror)");
+        }
         if (handle && probe_custom_driver) {
             const auto start = std::chrono::steady_clock::now();
             std::string description;
@@ -509,8 +542,14 @@ bool InitializeGpuDriver(const std::string& hook_lib_dir, const std::string& cus
 
     // Try to load the system driver.
     if (!handle) {
-        handle = adrenotools_open_libvulkan(RTLD_NOW, featureFlags, nullptr, hook_lib_dir.c_str(),
-                                            nullptr, nullptr, file_redirect_dir_, nullptr);
+        handle = adrenotools_open_libvulkan(RTLD_NOW, featureFlags, tmp_lib_dir,
+                                            hook_lib_dir.c_str(), nullptr, nullptr,
+                                            file_redirect_dir_, nullptr);
+        if (!handle) {
+            const char* err = dlerror();
+            LOG_ERROR(Frontend, "adrenotools could not open the system Vulkan driver: {}",
+                      err ? err : "(no dlerror)");
+        }
     }
 
     vulkan_library = std::make_shared<Common::DynamicLibrary>(handle);

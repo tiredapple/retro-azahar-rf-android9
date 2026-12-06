@@ -5,7 +5,9 @@
 package org.citra.citra_emu.utils
 
 import android.content.Context
+import android.os.Build
 import android.os.storage.StorageManager
+import java.io.File
 
 object RemovableStorageHelper {
 
@@ -25,7 +27,13 @@ object RemovableStorageHelper {
             }
 
             val uuid = volume.uuid ?: continue
-            val dir = volume.directory ?: continue
+            // StorageVolume.getDirectory() is API 30; before that, removable volumes are
+            // mounted at /storage/<UUID>.
+            val dir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                volume.directory
+            } else {
+                File("/storage", uuid)
+            } ?: continue
 
             pathCache[uuid.uppercase()] = dir.absolutePath
         }
