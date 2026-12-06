@@ -61,6 +61,13 @@ if (ENABLE_VULKAN)
     )
     if ("arm64" IN_LIST ARCHITECTURE)
         target_link_libraries(citra-android PRIVATE adrenotools)
+
+        # libtc9.so: what Turnip builds need from Android 10+ (see turnip_compat.c)
+        add_library(tc9 SHARED turnip_compat/turnip_compat.c)
+        set_target_properties(tc9 PROPERTIES C_VISIBILITY_PRESET hidden)
+        # libsync.so must stay in DT_NEEDED: it is the dependency the driver gave up for this one
+        target_link_libraries(tc9 PRIVATE "-Wl,--no-as-needed" sync nativewindow)
+        add_dependencies(citra-android tc9)
     endif()
 endif()
 
